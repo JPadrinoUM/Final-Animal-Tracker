@@ -1,0 +1,25 @@
+{
+  "name": "final-animal-tracker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JPadrinoUM/Final-Animal-Tracker.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/JPadrinoUM/Final-Animal-Tracker/issues"
+  },
+  "homepage": "https://github.com/JPadrinoUM/Final-Animal-Tracker#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "hbs": "^4.4.0"
+  }
+}
