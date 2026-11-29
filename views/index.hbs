@@ -4,33 +4,46 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Campus Animal Tracker</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <h1>Campus Animal Tracker</h1>
-  <p>Report animal sightings on the Coral Gables campus.</p>
+  <header>
+    <h1>Campus Animal Tracker</h1>
+    <p>Report animal sightings on the Coral Gables campus.</p>
+  </header>
 
-  <h2>Report a sighting</h2>
-  <form method="post" action="/sightings">
-    <label for="category_id">Animal type</label><br>
-    <select name="category_id" id="category_id" required>
-      {{#each categories}}
-        <option value="{{id}}">{{name}}</option>
-      {{/each}}
-    </select><br><br>
+  <main>
+    <section class="card">
+      <h2>Report a sighting</h2>
+      <form method="post" action="/sightings">
+        <label for="category_id">Animal type</label>
+        <select name="category_id" id="category_id" required>
+          {{#each categories}}
+            <option value="{{id}}">{{name}}</option>
+          {{/each}}
+        </select>
 
-    <label for="notes">Notes (optional)</label><br>
-    <textarea name="notes" id="notes" rows="3"></textarea><br><br>
+        <label for="notes">Notes (optional)</label>
+        <textarea name="notes" id="notes" rows="3"></textarea>
 
-    <button type="submit">Submit</button>
-  </form>
+        <button type="submit">Submit sighting</button>
+      </form>
+    </section>
 
-  <h2>Recent sightings</h2>
-  <ul>
-    {{#each sightings}}
-      <li>{{category}} · {{when}}{{#if notes}} · {{notes}}{{/if}}</li>
-    {{else}}
-      <li>No sightings yet.</li>
-    {{/each}}
-  </ul>
+    <section class="card">
+      <h2>Recent sightings</h2>
+      <ul class="sightings">
+        {{#each sightings}}
+          <li>
+            <span class="tag">{{category}}</span>
+            <span class="meta">{{when}}</span>
+            {{#if notes}}<div>{{notes}}</div>{{/if}}
+          </li>
+        {{else}}
+          <li>No sightings yet.</li>
+        {{/each}}
+      </ul>
+    </section>
+  </main>
 </body>
 </html>
