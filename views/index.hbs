@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Campus Animal Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -14,11 +18,18 @@
 
   <main>
     <section class="card">
+      <h2>Campus map</h2>
+      <div id="sightings-map" class="map" role="region"
+           aria-label="Map of animal sightings on campus"></div>
+      <p id="map-status" class="hint" aria-live="polite">Loading sightings...</p>
+    </section>
+
+    <section class="card">
       <h2>Report a sighting</h2>
 
-      {{#if error}}<p class="error">{{error}}</p>{{/if}}
+      {{#if error}}<p class="error" role="alert">{{error}}</p>{{/if}}
 
-      <form method="post" action="/sightings" enctype="multipart/form-data">
+      <form id="report-form" method="post" action="/sightings" enctype="multipart/form-data">
         <label for="photo">Photo</label>
         <input type="file" name="photo" id="photo"
                accept="image/jpeg,image/png,image/webp" required>
@@ -29,6 +40,15 @@
             <option value="{{id}}">{{name}}</option>
           {{/each}}
         </select>
+
+        <span class="label" id="location-label">Location</span>
+        <button type="button" id="locate-btn" class="btn-secondary">Use my current location</button>
+        <div id="picker-map" class="map" role="region"
+             aria-labelledby="location-label"></div>
+        <p id="location-status" class="hint" aria-live="polite" tabindex="-1">Tap the map or drag the pin to mark where you saw the animal.</p>
+        <input type="hidden" name="latitude" id="latitude">
+        <input type="hidden" name="longitude" id="longitude">
+        <input type="hidden" name="accuracy" id="accuracy">
 
         <label for="notes">Notes (optional)</label>
         <textarea name="notes" id="notes" rows="3" maxlength="500"></textarea>
@@ -57,5 +77,10 @@
       </ul>
     </section>
   </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+  <script src="/map.js"></script>
 </body>
 </html>

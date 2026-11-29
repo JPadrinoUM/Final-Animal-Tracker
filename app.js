@@ -10,6 +10,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BUCKET = 'sighting-photos';
 
+const CAMPUS_BOUNDS = { south: 25.7, north: 25.74, west: -80.3, east: -80.26 };
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
@@ -34,6 +36,28 @@ const upload = multer({
   },
 });
 
+function parseLocation(body) {
+  const lat = Number.parseFloat(body.latitude);
+  const lng = Number.parseFloat(body.longitude);
+  const acc = Number.parseFloat(body.accuracy);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (
+    lat < CAMPUS_BOUNDS.south ||
+    lat > CAMPUS_BOUNDS.north ||
+    lng < CAMPUS_BOUNDS.west ||
+    lng > CAMPUS_BOUNDS.east
+  ) {
+    return null;
+  }
+  return { lat, lng, acc: Number.isFinite(acc) ? Math.round(acc) : null };
+}
+
+function formatWhen(value) {
+  return new Date(value).toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+  });
+}
+
 app.set('view engine', 'hbs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -53,9 +77,7 @@ app.get('/', async (req, res) => {
     );
     const recent = sightings.rows.map((s) => ({
       ...s,
-      when: new Date(s.observed_at).toLocaleString('en-US', {
-        timeZone: 'America/New_York',
-      }),
+      when: formatWhen(s.observed_at),
     }));
     res.render('index', {
       categories: categories.rows,
@@ -65,6 +87,26 @@ app.get('/', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send('Database error. Check the server log.');
+  }
+});
+
+app.get('/api/sightings', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `select s.id, c.name as category, s.notes, s.observed_at, s.photo_url,
+              s.latitude, s.longitude
+       from sightings s
+       join animal_categories c on c.id = s.category_id
+       where s.latitude is not null and s.longitude is not null
+       order by s.observed_at desc
+       limit 200`
+    );
+    res.json(
+      result.rows.map((s) => ({ ...s, when: formatWhen(s.observed_at) }))
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not load sightings.' });
   }
 });
 
@@ -84,6 +126,13 @@ app.post('/sightings', (req, res) => {
         );
       }
 
+      const location = parseLocation(req.body);
+      if (!location) {
+        return res.redirect(
+          '/?error=Please%20set%20a%20location%20on%20the%20campus%20map.'
+        );
+      }
+
       const ext = ALLOWED[req.file.mimetype];
       const filePath = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext}`;
 
@@ -99,9 +148,11 @@ app.post('/sightings', (req, res) => {
         .data.publicUrl;
 
       await pool.query(
-        `insert into sightings (category_id, observed_at, notes, photo_url)
-         values ($1, now(), $2, $3)`,
-        [category_id, cleanNotes, photoUrl]
+        `insert into sightings
+           (category_id, observed_at, notes, photo_url,
+            latitude, longitude, location_accuracy)
+         values ($1, now(), $2, $3, $4, $5, $6)`,
+        [category_id, cleanNotes, photoUrl, location.lat, location.lng, location.acc]
       );
       res.redirect('/');
     } catch (err) {
