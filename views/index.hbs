@@ -15,7 +15,14 @@
   <main>
     <section class="card">
       <h2>Report a sighting</h2>
-      <form method="post" action="/sightings">
+
+      {{#if error}}<p class="error">{{error}}</p>{{/if}}
+
+      <form method="post" action="/sightings" enctype="multipart/form-data">
+        <label for="photo">Photo</label>
+        <input type="file" name="photo" id="photo"
+               accept="image/jpeg,image/png,image/webp" required>
+
         <label for="category_id">Animal type</label>
         <select name="category_id" id="category_id" required>
           {{#each categories}}
@@ -24,7 +31,9 @@
         </select>
 
         <label for="notes">Notes (optional)</label>
-        <textarea name="notes" id="notes" rows="3"></textarea>
+        <textarea name="notes" id="notes" rows="3" maxlength="500"></textarea>
+
+        <p class="hint">Please don't photograph people or include personal information, and keep a safe distance from animals.</p>
 
         <button type="submit">Submit sighting</button>
       </form>
@@ -35,6 +44,9 @@
       <ul class="sightings">
         {{#each sightings}}
           <li>
+            {{#if photo_url}}
+              <img class="thumb" src="{{photo_url}}" alt="{{category}} sighting" loading="lazy">
+            {{/if}}
             <span class="tag">{{category}}</span>
             <span class="meta">{{when}}</span>
             {{#if notes}}<div>{{notes}}</div>{{/if}}

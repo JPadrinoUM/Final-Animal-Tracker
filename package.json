@@ -19,9 +19,11 @@
   },
   "homepage": "https://github.com/JPadrinoUM/Final-Animal-Tracker#readme",
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "hbs": "^4.4.0",
+    "multer": "^2.5.0",
     "pg": "^8.23.1"
   }
 }

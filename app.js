@@ -1,14 +1,37 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
 const { Pool } = require('pg');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const BUCKET = 'sighting-photos';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
+});
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY
+);
+
+const ALLOWED = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 6 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    cb(null, Boolean(ALLOWED[file.mimetype]));
+  },
 });
 
 app.set('view engine', 'hbs');
@@ -22,7 +45,7 @@ app.get('/', async (req, res) => {
       'select id, name from animal_categories order by id'
     );
     const sightings = await pool.query(
-      `select s.id, c.name as category, s.notes, s.observed_at
+      `select s.id, c.name as category, s.notes, s.observed_at, s.photo_url
        from sightings s
        join animal_categories c on c.id = s.category_id
        order by s.observed_at desc
@@ -34,25 +57,58 @@ app.get('/', async (req, res) => {
         timeZone: 'America/New_York',
       }),
     }));
-    res.render('index', { categories: categories.rows, sightings: recent });
+    res.render('index', {
+      categories: categories.rows,
+      sightings: recent,
+      error: req.query.error,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).send('Database error. Check the server log.');
   }
 });
 
-app.post('/sightings', async (req, res) => {
-  try {
-    const { category_id, notes } = req.body;
-    await pool.query(
-      'insert into sightings (category_id, observed_at, notes) values ($1, now(), $2)',
-      [category_id, notes || null]
-    );
-    res.redirect('/');
-  } catch (err) {
-    console.error(err);
-    res.status(500).send('Could not save the sighting.');
-  }
+app.post('/sightings', (req, res) => {
+  upload.single('photo')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      console.error(uploadErr);
+      return res.redirect('/?error=Photo%20must%20be%20under%206%20MB.');
+    }
+    try {
+      const { category_id, notes } = req.body;
+      const cleanNotes = (notes || '').trim().slice(0, 500) || null;
+
+      if (!req.file) {
+        return res.redirect(
+          '/?error=Please%20add%20a%20JPEG%2C%20PNG%2C%20or%20WebP%20photo.'
+        );
+      }
+
+      const ext = ALLOWED[req.file.mimetype];
+      const filePath = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext}`;
+
+      const { error } = await supabase.storage
+        .from(BUCKET)
+        .upload(filePath, req.file.buffer, {
+          contentType: req.file.mimetype,
+          upsert: false,
+        });
+      if (error) throw error;
+
+      const photoUrl = supabase.storage.from(BUCKET).getPublicUrl(filePath)
+        .data.publicUrl;
+
+      await pool.query(
+        `insert into sightings (category_id, observed_at, notes, photo_url)
+         values ($1, now(), $2, $3)`,
+        [category_id, cleanNotes, photoUrl]
+      );
+      res.redirect('/');
+    } catch (err) {
+      console.error(err);
+      res.redirect('/?error=Could%20not%20save%20the%20sighting.');
+    }
+  });
 });
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
