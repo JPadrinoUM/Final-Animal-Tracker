@@ -58,6 +58,12 @@ function formatWhen(value) {
   });
 }
 
+const hourFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour: 'numeric',
+  hourCycle: 'h23',
+});
+
 app.set('view engine', 'hbs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -107,6 +113,34 @@ app.get('/api/sightings', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not load sightings.' });
+  }
+});
+
+app.get('/api/stats', async (req, res) => {
+  try {
+    const cats = await pool.query(
+      `select c.name as category, count(s.id)::int as total
+       from animal_categories c
+       left join sightings s on s.category_id = c.id
+       group by c.id, c.name
+       order by c.id`
+    );
+    const times = await pool.query('select observed_at from sightings');
+
+    const byHour = new Array(24).fill(0);
+    times.rows.forEach((row) => {
+      const hour = Number.parseInt(
+        hourFormatter.format(new Date(row.observed_at)),
+        10
+      );
+      if (hour >= 0 && hour < 24) byHour[hour] += 1;
+    });
+
+    const total = cats.rows.reduce((sum, c) => sum + c.total, 0);
+    res.json({ total, byCategory: cats.rows, byHour });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not load stats.' });
   }
 });
 

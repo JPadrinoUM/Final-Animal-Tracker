@@ -24,6 +24,25 @@
       <p id="map-status" class="hint" aria-live="polite">Loading sightings...</p>
     </section>
 
+    <section class="card" id="stats-card">
+      <h2>Campus wildlife report</h2>
+      <p id="stats-story" class="story" aria-live="polite">Counting sightings...</p>
+
+      <h3>Sightings by animal</h3>
+      <div class="chart-box">
+        <canvas id="category-chart" role="img"
+                aria-label="Bar chart of sightings by animal type"></canvas>
+      </div>
+
+      <h3>When animals are spotted</h3>
+      <div class="chart-box">
+        <canvas id="hour-chart" role="img"
+                aria-label="Bar chart of sightings by hour of day"></canvas>
+      </div>
+
+      <ul id="stats-list" class="stats-list" aria-label="Sighting counts by animal"></ul>
+    </section>
+
     <section class="card">
       <h2>Report a sighting</h2>
 
@@ -81,6 +100,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
   <script src="/map.js"></script>
+  <script src="/stats.js"></script>
 </body>
 </html>
