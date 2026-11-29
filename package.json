@@ -19,7 +19,9 @@
   },
   "homepage": "https://github.com/JPadrinoUM/Final-Animal-Tracker#readme",
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "hbs": "^4.4.0"
+    "hbs": "^4.4.0",
+    "pg": "^8.23.1"
   }
 }

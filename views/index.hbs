@@ -1,14 +1,36 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{title}}</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Animal Tracker</title>
 </head>
 <body>
-    <main>
-        <h1>{{title}}</h1>
-        <p>Report animal sightings on the Coral Gables campus.</p>
-    </main>
+  <h1>Campus Animal Tracker</h1>
+  <p>Report animal sightings on the Coral Gables campus.</p>
+
+  <h2>Report a sighting</h2>
+  <form method="post" action="/sightings">
+    <label for="category_id">Animal type</label><br>
+    <select name="category_id" id="category_id" required>
+      {{#each categories}}
+        <option value="{{id}}">{{name}}</option>
+      {{/each}}
+    </select><br><br>
+
+    <label for="notes">Notes (optional)</label><br>
+    <textarea name="notes" id="notes" rows="3"></textarea><br><br>
+
+    <button type="submit">Submit</button>
+  </form>
+
+  <h2>Recent sightings</h2>
+  <ul>
+    {{#each sightings}}
+      <li>{{category}} · {{when}}{{#if notes}} · {{notes}}{{/if}}</li>
+    {{else}}
+      <li>No sightings yet.</li>
+    {{/each}}
+  </ul>
 </body>
 </html>
