@@ -52,6 +52,7 @@
         <label for="photo">Photo</label>
         <input type="file" name="photo" id="photo"
                accept="image/jpeg,image/png,image/webp" required>
+        <p id="photo-status" class="hint" aria-live="polite" tabindex="-1"></p>
 
         <label for="category_id">Animal type</label>
         <select name="category_id" id="category_id" required>
@@ -103,5 +104,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
   <script src="/map.js"></script>
   <script src="/stats.js"></script>
+  <script src="/photo-check.js"></script>
 </body>
 </html>
