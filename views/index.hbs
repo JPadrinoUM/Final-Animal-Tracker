@@ -50,6 +50,11 @@
 
       <form id="report-form" method="post" action="/sightings" enctype="multipart/form-data">
         <label for="photo">Photo</label>
+        <button type="button" id="camera-btn" class="btn-secondary" hidden>Take a photo</button>
+        <input type="file" id="camera-input"
+               accept="image/jpeg,image/png,image/webp" capture="environment"
+               tabindex="-1" aria-hidden="true"
+               style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
         <input type="file" name="photo" id="photo"
                accept="image/jpeg,image/png,image/webp" required>
         <p id="photo-status" class="hint" aria-live="polite" tabindex="-1"></p>
@@ -105,5 +110,6 @@
   <script src="/map.js"></script>
   <script src="/stats.js"></script>
   <script src="/photo-check.js"></script>
+  <script src="/camera.js"></script>
 </body>
 </html>
