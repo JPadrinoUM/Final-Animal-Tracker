@@ -74,22 +74,7 @@ app.get('/', async (req, res) => {
     const categories = await pool.query(
       'select id, name from animal_categories order by id'
     );
-    const sightings = await pool.query(
-      `select s.id, c.name as category, s.notes, s.observed_at, s.photo_url
-       from sightings s
-       join animal_categories c on c.id = s.category_id
-       order by s.observed_at desc
-       limit 10`
-    );
-    const recent = sightings.rows.map((s) => ({
-      ...s,
-      when: formatWhen(s.observed_at),
-    }));
-    res.render('index', {
-      categories: categories.rows,
-      sightings: recent,
-      error: req.query.error,
-    });
+    res.render('index', { categories: categories.rows });
   } catch (err) {
     console.error(err);
     res.status(500).send('Database error. Check the server log.');
@@ -105,7 +90,7 @@ app.get('/api/sightings', async (req, res) => {
        join animal_categories c on c.id = s.category_id
        where s.latitude is not null and s.longitude is not null
        order by s.observed_at desc
-       limit 200`
+       limit 300`
     );
     res.json(
       result.rows.map((s) => ({ ...s, when: formatWhen(s.observed_at) }))
@@ -148,23 +133,34 @@ app.post('/sightings', (req, res) => {
   upload.single('photo')(req, res, async (uploadErr) => {
     if (uploadErr) {
       console.error(uploadErr);
-      return res.redirect('/?error=Photo%20must%20be%20under%206%20MB.');
+      return res
+        .status(400)
+        .json({ error: 'Photo must be a JPEG, PNG, or WebP under 6 MB.' });
     }
     try {
-      const { category_id, notes } = req.body;
-      const cleanNotes = (notes || '').trim().slice(0, 500) || null;
+      const categoryId = Number.parseInt(req.body.category_id, 10);
+      const cleanNotes = (req.body.notes || '').trim().slice(0, 500) || null;
 
       if (!req.file) {
-        return res.redirect(
-          '/?error=Please%20add%20a%20JPEG%2C%20PNG%2C%20or%20WebP%20photo.'
-        );
+        return res.status(400).json({ error: 'Please add a photo.' });
       }
 
       const location = parseLocation(req.body);
       if (!location) {
-        return res.redirect(
-          '/?error=Please%20set%20a%20location%20on%20the%20campus%20map.'
-        );
+        return res
+          .status(400)
+          .json({ error: 'Please set a location on the campus map.' });
+      }
+
+      if (!Number.isInteger(categoryId)) {
+        return res.status(400).json({ error: 'Please choose an animal type.' });
+      }
+      const cat = await pool.query(
+        'select id from animal_categories where id = $1',
+        [categoryId]
+      );
+      if (!cat.rowCount) {
+        return res.status(400).json({ error: 'Please choose an animal type.' });
       }
 
       const ext = ALLOWED[req.file.mimetype];
@@ -181,17 +177,18 @@ app.post('/sightings', (req, res) => {
       const photoUrl = supabase.storage.from(BUCKET).getPublicUrl(filePath)
         .data.publicUrl;
 
-      await pool.query(
+      const inserted = await pool.query(
         `insert into sightings
            (category_id, observed_at, notes, photo_url,
             latitude, longitude, location_accuracy)
-         values ($1, now(), $2, $3, $4, $5, $6)`,
-        [category_id, cleanNotes, photoUrl, location.lat, location.lng, location.acc]
+         values ($1, now(), $2, $3, $4, $5, $6)
+         returning id`,
+        [categoryId, cleanNotes, photoUrl, location.lat, location.lng, location.acc]
       );
-      res.redirect('/');
+      res.status(201).json({ ok: true, id: inserted.rows[0].id });
     } catch (err) {
       console.error(err);
-      res.redirect('/?error=Could%20not%20save%20the%20sighting.');
+      res.status(500).json({ error: 'Could not save the sighting.' });
     }
   });
 });

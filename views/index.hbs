@@ -2,114 +2,156 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Campus Animal Tracker</title>
+  <meta name="theme-color" content="#313E17">
+  <title>Catch n Track</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <h1>Campus Animal Tracker</h1>
-    <p>Report animal sightings on the Coral Gables campus.</p>
+  <header class="topbar">
+    <button type="button" id="logo-btn" class="logo-btn" aria-label="Catch n Track home">
+      <span class="logo-sm" aria-hidden="true">🐾</span>
+      <span>Catch n Track</span>
+    </button>
   </header>
 
   <main>
-    <section class="card">
-      <h2>Campus map</h2>
-      <div id="sightings-map" class="map" role="region"
-           aria-label="Map of animal sightings on campus"></div>
-      <p id="map-status" class="hint" aria-live="polite">Loading sightings...</p>
+    <section class="view center" id="view-home">
+      <div class="logo" aria-hidden="true">🐾</div>
+      <h1>Catch n Track</h1>
+      <p class="lead">Spot an animal on the Coral Gables campus? Snap it, pin it, share it.</p>
+
+      <button type="button" id="take-photo-btn" class="btn btn-accent" hidden>Take photo</button>
+      <button type="button" id="upload-photo-btn" class="btn btn-outline">Upload photo</button>
+
+      <input type="file" id="camera-input" class="visually-hidden"
+             accept="image/jpeg,image/png,image/webp" capture="environment"
+             tabindex="-1" aria-hidden="true">
+      <input type="file" id="upload-input" class="visually-hidden"
+             accept="image/jpeg,image/png,image/webp"
+             tabindex="-1" aria-hidden="true">
+
+      <p id="home-error" class="notice error" role="alert" hidden></p>
+      <p class="fine">Please don't photograph people or include personal information, and keep a safe distance from animals.</p>
     </section>
 
-    <section class="card" id="stats-card">
+    <section class="view center" id="view-identify" hidden>
+      <div class="logo" aria-hidden="true">🐾</div>
+      <h2>Identifying animal...</h2>
+      <div class="spinner" role="status" aria-label="Identifying animal"></div>
+      <p class="fine">The first photo can take a few seconds while the identifier loads.</p>
+    </section>
+
+    <section class="view center" id="view-reject" hidden>
+      <div class="logo" aria-hidden="true">🐾</div>
+      <h2>This doesn't look like an animal</h2>
+      <p class="lead" role="alert">Please try again with a photo of the animal. Taking you back to the start...</p>
+      <button type="button" id="reject-btn" class="btn btn-primary">Try again</button>
+    </section>
+
+    <section class="view" id="view-confirm" hidden>
+      <img id="confirm-photo" class="confirm-photo" alt="Preview of your photo">
+      <h2 id="confirm-title">This looks like an animal</h2>
+      <p id="confirm-sub" class="fine"></p>
+
+      <label for="type-select">Animal type</label>
+      <select id="type-select">
+        {{#each categories}}
+          <option value="{{id}}">{{name}}</option>
+        {{/each}}
+      </select>
+
+      <label for="notes">Notes (optional)</label>
+      <textarea id="notes" rows="3" maxlength="500"></textarea>
+
+      <button type="button" id="proceed-btn" class="btn btn-primary">Proceed</button>
+      <button type="button" id="back-btn" class="btn btn-danger">Go back</button>
+    </section>
+
+    <section class="view" id="view-pin" hidden>
+      <h2>Pin your location</h2>
+      <p class="fine">Campus sightings only. Tap the map or drag the pin inside the dashed boundary.</p>
+      <div id="picker-map" class="map" role="region" aria-label="Map for placing your sighting pin"></div>
+      <p id="pin-status" class="fine" aria-live="polite">Set a location to continue.</p>
+      <button type="button" id="locate-btn" class="btn btn-outline">Use my current location</button>
+      <p id="submit-error" class="notice error" role="alert" hidden></p>
+      <button type="button" id="submit-btn" class="btn btn-primary">Submit</button>
+    </section>
+
+    <section class="view" id="view-explore" hidden>
+      <h2>Explore</h2>
+      <div id="sightings-map" class="map" role="region" aria-label="Map of animal sightings on campus"></div>
+      <div id="filter-chips" class="chips" role="group" aria-label="Filter by animal type"></div>
+      <div class="segmented" role="group" aria-label="List view">
+        <button type="button" data-list="nearby" aria-pressed="false">Nearby</button>
+        <button type="button" data-list="top" aria-pressed="false">Top animals</button>
+        <button type="button" data-list="recent" aria-pressed="true">Recent</button>
+      </div>
+      <p id="explore-status" class="fine" aria-live="polite"></p>
+      <ul id="explore-list" class="rows"></ul>
+    </section>
+
+    <section class="view" id="view-stats" hidden>
       <h2>Campus wildlife report</h2>
       <p id="stats-story" class="story" aria-live="polite">Counting sightings...</p>
 
       <h3>Sightings by animal</h3>
       <div class="chart-box">
-        <canvas id="category-chart" role="img"
-                aria-label="Bar chart of sightings by animal type"></canvas>
+        <canvas id="category-chart" role="img" aria-label="Donut chart of sightings by animal type"></canvas>
       </div>
+      <ul id="stats-list" class="stats-list" aria-label="Sighting counts by animal"></ul>
 
       <h3>When animals are spotted</h3>
       <div class="chart-box">
-        <canvas id="hour-chart" role="img"
-                aria-label="Bar chart of sightings by hour of day"></canvas>
+        <canvas id="hour-chart" role="img" aria-label="Bar chart of sightings by hour of day"></canvas>
       </div>
 
-      <ul id="stats-list" class="stats-list" aria-label="Sighting counts by animal"></ul>
+      <h3>Recent sightings</h3>
+      <ul id="recent-list" class="rows"></ul>
     </section>
 
-    <section class="card">
-      <h2>Report a sighting</h2>
-
-      {{#if error}}<p class="error" role="alert">{{error}}</p>{{/if}}
-
-      <form id="report-form" method="post" action="/sightings" enctype="multipart/form-data">
-        <label for="photo">Photo</label>
-        <button type="button" id="camera-btn" class="btn-secondary" hidden>Take a photo</button>
-        <input type="file" id="camera-input"
-               accept="image/jpeg,image/png,image/webp" capture="environment"
-               tabindex="-1" aria-hidden="true"
-               style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
-        <input type="file" name="photo" id="photo"
-               accept="image/jpeg,image/png,image/webp" required>
-        <p id="photo-status" class="hint" aria-live="polite" tabindex="-1"></p>
-
-        <label for="category_id">Animal type</label>
-        <select name="category_id" id="category_id" required>
-          {{#each categories}}
-            <option value="{{id}}">{{name}}</option>
-          {{/each}}
-        </select>
-
-        <span class="label" id="location-label">Location</span>
-        <button type="button" id="locate-btn" class="btn-secondary">Use my current location</button>
-        <div id="picker-map" class="map" role="region"
-             aria-labelledby="location-label"></div>
-        <p id="location-status" class="hint" aria-live="polite" tabindex="-1">Tap the map or drag the pin to mark where you saw the animal.</p>
-        <input type="hidden" name="latitude" id="latitude">
-        <input type="hidden" name="longitude" id="longitude">
-        <input type="hidden" name="accuracy" id="accuracy">
-
-        <label for="notes">Notes (optional)</label>
-        <textarea name="notes" id="notes" rows="3" maxlength="500"></textarea>
-
-        <p class="hint">Please don't photograph people or include personal information, and keep a safe distance from animals.</p>
-
-        <button type="submit">Submit sighting</button>
-      </form>
-    </section>
-
-    <section class="card">
-      <h2>Recent sightings</h2>
-      <ul class="sightings">
-        {{#each sightings}}
-          <li>
-            {{#if photo_url}}
-              <img class="thumb" src="{{photo_url}}" alt="{{category}} sighting" loading="lazy">
-            {{/if}}
-            <span class="tag">{{category}}</span>
-            <span class="meta">{{when}}</span>
-            {{#if notes}}<div>{{notes}}</div>{{/if}}
-          </li>
-        {{else}}
-          <li>No sightings yet.</li>
-        {{/each}}
-      </ul>
+    <section class="view" id="view-about" hidden>
+      <h2>About Catch n Track</h2>
+      <p>Campus is full of life: dogs on the lawn, cats by the dorms, birds around the lake. Catch n Track turns those moments into a shared map of what students are seeing around the University of Miami's Coral Gables campus.</p>
+      <h3>How it works</h3>
+      <ol class="steps">
+        <li>Take or upload a photo of an animal.</li>
+        <li>The app suggests what it is. You can change it.</li>
+        <li>Pin where you saw it and submit.</li>
+        <li>Explore the map and see the campus wildlife report.</li>
+      </ol>
+      <h3>Good to know</h3>
+      <p>No account is needed. Photos of people aren't accepted, and sightings can only be logged on campus. Please keep a safe distance from animals.</p>
+      <p class="fine">Map data &copy; OpenStreetMap contributors. Built with Leaflet, Chart.js, and TensorFlow.js.</p>
     </section>
   </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <nav class="tabbar" aria-label="Main navigation">
+    <button type="button" class="tab" data-view="explore">
+      <span class="ico" aria-hidden="true">🧭</span><span>Explore</span>
+    </button>
+    <button type="button" class="tab" data-view="stats">
+      <span class="ico" aria-hidden="true">📊</span><span>Stats</span>
+    </button>
+    <button type="button" id="tab-add" class="tab-add" aria-label="Report a sighting">+</button>
+    <button type="button" class="tab" data-view="about">
+      <span class="ico" aria-hidden="true">ℹ️</span><span>About</span>
+    </button>
+  </nav>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
           crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
-  <script src="/map.js"></script>
+  <script src="/core.js"></script>
+  <script src="/report.js"></script>
+  <script src="/explore.js"></script>
   <script src="/stats.js"></script>
-  <script src="/photo-check.js"></script>
-  <script src="/camera.js"></script>
 </body>
 </html>
