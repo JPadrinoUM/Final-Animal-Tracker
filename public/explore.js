@@ -144,4 +144,86 @@
         ? 'Sorted by distance from you.'
         : 'Using the campus center. Allow location to sort by distance from you.';
     } else {
-      statusEl.textContent = count + (count ===
+      statusEl.textContent = count + (count === 1 ? ' sighting shown.' : ' sightings shown.');
+    }
+  }
+
+  function render(fit) {
+    if (!map) return;
+    layer.clearLayers();
+    Object.keys(markers).forEach(function (k) { delete markers[k]; });
+
+    const items = visible();
+    const points = [];
+    items.forEach(function (s) {
+      const latlng = [s.latitude, s.longitude];
+      markers[s.id] = L.circleMarker(latlng, {
+        radius: 10,
+        weight: 2,
+        color: '#ffffff',
+        fillColor: App.COLORS[s.category] || '#8A8A8A',
+        fillOpacity: 0.95,
+      }).bindPopup(popupContent(s)).addTo(layer);
+      points.push(latlng);
+    });
+
+    if (fit && points.length > 1) {
+      map.fitBounds(points, { padding: [30, 30], maxZoom: 18 });
+    }
+    updateStatus(items.length);
+    renderList(items);
+  }
+
+  function focusSighting(id) {
+    if (!markers[id]) {
+      filter = 'All';
+      buildChips();
+      render(false);
+    }
+    const marker = markers[id];
+    if (!marker) return;
+    map.flyTo(marker.getLatLng(), 18, { duration: 0.6 });
+    setTimeout(function () { marker.openPopup(); }, 700);
+    mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function requestPosition() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        App.state.userPos = [pos.coords.latitude, pos.coords.longitude];
+        if (mode === 'nearby') render(false);
+      },
+      function () {},
+      { timeout: 10000 }
+    );
+  }
+
+  segButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      mode = btn.dataset.list;
+      segButtons.forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      if (mode === 'nearby' && !App.state.userPos) requestPosition();
+      render(false);
+    });
+  });
+
+  document.addEventListener('view:show', function (e) {
+    if (e.detail !== 'explore') return;
+    ensureMap();
+    map.invalidateSize();
+    buildChips();
+    render(firstFit);
+    firstFit = false;
+  });
+
+  document.addEventListener('sightings:updated', function () {
+    if (map) render(false);
+  });
+
+  document.addEventListener('sighting:added', function (e) {
+    setTimeout(function () { focusSighting(e.detail.id); }, 400);
+  });
+})();

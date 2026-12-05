@@ -17,6 +17,7 @@
   const pinStatus = $('pin-status');
   const submitBtn = $('submit-btn');
   const submitError = $('submit-error');
+  const addBtn = $('tab-add');
 
   const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
   const SCRIPTS = [
@@ -33,6 +34,9 @@
   const DETECT_SIDE = 640;
   const UPLOAD_SIDE = 1600;
 
+  const isTouch =
+    window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+
   let modelPromise = null;
   let photoBlob = null;
   let previewUrl = null;
@@ -44,7 +48,7 @@
   let marker = null;
   let autoLocated = false;
 
-  if (window.matchMedia('(pointer: coarse)').matches) takeBtn.hidden = false;
+  if (isTouch) takeBtn.hidden = false;
 
   function article(word) {
     return (/^[aeiou]/.test(word) ? 'an ' : 'a ') + word;
@@ -210,3 +214,171 @@
 
     let verdict = { kind: 'none', failed: true };
     try {
+      const model = await withTimeout(getModel(), 25000);
+      const predictions = await model.detect(drawScaled(img, DETECT_SIDE), 20, 0.3);
+      verdict = judge(predictions);
+    } catch (err) {
+      modelPromise = null;
+    }
+    if (myRun !== runId) return;
+
+    if (verdict.kind === 'person') {
+      showReject();
+      return;
+    }
+
+    photoBlob = blob;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(blob);
+    confirmPhoto.src = previewUrl;
+
+    if (verdict.kind === 'animal') {
+      confirmTitle.textContent = 'This looks like ' + article(verdict.label);
+      confirmSub.textContent = 'Not right? Change the animal type below.';
+      selectByName(verdict.category);
+    } else {
+      confirmTitle.textContent = "We couldn't tell what this is";
+      confirmSub.textContent = verdict.failed
+        ? "We couldn't check this photo automatically. Pick the animal type that fits best."
+        : 'Pick the animal type that fits best.';
+      selectByName('Unknown');
+    }
+    App.showView('confirm');
+  }
+
+  function setPoint(lat, lng, acc, fromGps) {
+    if (!App.inCampus(lat, lng)) {
+      pinStatus.textContent = fromGps
+        ? "Your current location is outside the University of Miami Coral Gables campus, so it can't be logged. Tap the map inside the dashed boundary instead."
+        : "That spot is outside the campus area, so it can't be logged. Move the pin inside the dashed boundary.";
+      if (marker && point) marker.setLatLng(point);
+      return false;
+    }
+    if (!marker) {
+      marker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+      marker.on('dragend', function () {
+        const p = marker.getLatLng();
+        setPoint(p.lat, p.lng, null, false);
+      });
+    } else {
+      marker.setLatLng([lat, lng]);
+    }
+    point = [lat, lng];
+    accuracy = acc == null ? null : Math.round(acc);
+    pinStatus.textContent = 'Location set. Drag the pin or tap the map to adjust.';
+    return true;
+  }
+
+  function locate() {
+    if (!navigator.geolocation) {
+      pinStatus.textContent = 'Location is not available. Tap the map to place the pin.';
+      return;
+    }
+    pinStatus.textContent = 'Finding your location...';
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        if (setPoint(lat, lng, pos.coords.accuracy, true)) {
+          pickerMap.setView([lat, lng], 18);
+        }
+      },
+      function () {
+        pinStatus.textContent =
+          'Could not get your location. Tap the map to place the pin instead.';
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  async function submit() {
+    submitError.hidden = true;
+    if (!photoBlob) {
+      App.showView('home');
+      return;
+    }
+    if (!point) {
+      submitError.textContent = 'Please set the location first: use the button or tap the map.';
+      submitError.hidden = false;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting...';
+
+    const form = new FormData();
+    form.append('photo', photoBlob, 'photo.jpg');
+    form.append('category_id', typeSelect.value);
+    form.append('notes', notes.value);
+    form.append('latitude', point[0]);
+    form.append('longitude', point[1]);
+    if (accuracy != null) form.append('accuracy', accuracy);
+
+    try {
+      const res = await fetch('/sightings', {
+        method: 'POST',
+        body: form,
+        headers: { Accept: 'application/json' },
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || 'Could not save the sighting.');
+
+      const newId = data.id;
+      resetFlow();
+      await App.loadSightings().catch(function () {});
+      App.showView('explore');
+      document.dispatchEvent(new CustomEvent('sighting:added', { detail: { id: newId } }));
+      App.toast('Sighting submitted. Thank you!');
+    } catch (err) {
+      submitError.textContent = err.message;
+      submitError.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit';
+    }
+  }
+
+  function onPick(input) {
+    return function () {
+      const file = input.files && input.files[0];
+      if (file) handleFile(file);
+    };
+  }
+
+  takeBtn.addEventListener('click', function () { cameraInput.click(); });
+  uploadBtn.addEventListener('click', function () { uploadInput.click(); });
+  cameraInput.addEventListener('change', onPick(cameraInput));
+  uploadInput.addEventListener('change', onPick(uploadInput));
+
+  addBtn.addEventListener('click', function () {
+    if (isTouch) cameraInput.click();
+  });
+
+  rejectBtn.addEventListener('click', function () {
+    resetFlow();
+    App.showView('home');
+  });
+  backBtn.addEventListener('click', function () {
+    resetFlow();
+    App.showView('home');
+  });
+  proceedBtn.addEventListener('click', function () { App.showView('pin'); });
+  locateBtn.addEventListener('click', locate);
+  submitBtn.addEventListener('click', submit);
+
+  document.addEventListener('flow:reset', resetFlow);
+
+  document.addEventListener('view:show', function (e) {
+    if (e.detail !== 'pin') return;
+    if (!pickerMap) {
+      pickerMap = App.baseMap('picker-map');
+      pickerMap.on('click', function (ev) {
+        setPoint(ev.latlng.lat, ev.latlng.lng, null, false);
+      });
+    }
+    pickerMap.invalidateSize();
+    if (!point && !autoLocated) {
+      autoLocated = true;
+      locate();
+    }
+  });
+})();
