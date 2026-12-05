@@ -36,6 +36,19 @@ const upload = multer({
   },
 });
 
+const recentComments = new Map();
+function commentingTooFast(ip) {
+  const now = Date.now();
+  const times = (recentComments.get(ip) || []).filter((t) => now - t < 60000);
+  if (times.length >= 5) {
+    recentComments.set(ip, times);
+    return true;
+  }
+  times.push(now);
+  recentComments.set(ip, times);
+  return false;
+}
+
 function parseLocation(body) {
   const lat = Number.parseFloat(body.latitude);
   const lng = Number.parseFloat(body.longitude);
@@ -64,10 +77,12 @@ const hourFormatter = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 });
 
+app.set('trust proxy', 1);
 app.set('view engine', 'hbs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10kb' }));
 
 app.get('/', async (req, res) => {
   try {
@@ -85,7 +100,9 @@ app.get('/api/sightings', async (req, res) => {
   try {
     const result = await pool.query(
       `select s.id, c.name as category, s.notes, s.observed_at, s.photo_url,
-              s.latitude, s.longitude
+              s.latitude, s.longitude,
+              (select count(*)::int from comments cm where cm.sighting_id = s.id)
+                as comment_count
        from sightings s
        join animal_categories c on c.id = s.category_id
        where s.latitude is not null and s.longitude is not null
@@ -98,6 +115,68 @@ app.get('/api/sightings', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Could not load sightings.' });
+  }
+});
+
+app.get('/api/sightings/:id/comments', async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'Invalid sighting.' });
+  }
+  try {
+    const result = await pool.query(
+      `select id, author_name, body, created_at
+       from comments
+       where sighting_id = $1
+       order by created_at asc
+       limit 200`,
+      [id]
+    );
+    res.json(
+      result.rows.map((c) => ({
+        id: c.id,
+        name: c.author_name || 'Anonymous',
+        body: c.body,
+        when: formatWhen(c.created_at),
+      }))
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Could not load comments.' });
+  }
+});
+
+app.post('/api/sightings/:id/comments', async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: 'Invalid sighting.' });
+  }
+  const body = String((req.body && req.body.body) || '').trim();
+  const name = String((req.body && req.body.name) || '').trim().slice(0, 40);
+  if (!body || body.length > 300) {
+    return res
+      .status(400)
+      .json({ error: 'Comments must be between 1 and 300 characters.' });
+  }
+  if (commentingTooFast(req.ip)) {
+    return res
+      .status(429)
+      .json({ error: 'Slow down a little and try again in a minute.' });
+  }
+  try {
+    const inserted = await pool.query(
+      `insert into comments (sighting_id, author_name, body)
+       values ($1, $2, $3)
+       returning id`,
+      [id, name || null, body]
+    );
+    res.status(201).json({ ok: true, id: inserted.rows[0].id });
+  } catch (err) {
+    if (err.code === '23503') {
+      return res.status(404).json({ error: 'That sighting no longer exists.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Could not post your comment.' });
   }
 });
 

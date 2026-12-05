@@ -10,6 +10,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
         crossorigin="">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/community.css">
 </head>
 <body>
   <header class="topbar">
@@ -95,6 +96,44 @@
       <ul id="explore-list" class="rows"></ul>
     </section>
 
+    <section class="view" id="view-community" hidden>
+      <h2>Community</h2>
+      <div class="card">
+        <h3>Watch area</h3>
+        <p class="fine">Get a heads-up when animals are spotted near you. Alerts show on this tab while the app is open.</p>
+        <label for="watch-radius">Alert radius</label>
+        <select id="watch-radius">
+          <option value="0">Off</option>
+          <option value="100">100 m</option>
+          <option value="250">250 m</option>
+          <option value="500">500 m</option>
+          <option value="1000">1 km</option>
+        </select>
+        <button type="button" id="watch-set" class="btn btn-outline">Use my current location</button>
+        <p id="watch-status" class="fine" aria-live="polite"></p>
+      </div>
+      <h3>Latest from campus</h3>
+      <ul id="feed" class="feed"></ul>
+    </section>
+
+    <section class="view" id="view-detail" hidden>
+      <button type="button" id="detail-back" class="link-btn">&larr; Back to Community</button>
+      <img id="detail-photo" class="confirm-photo" alt="">
+      <p><span id="detail-tag" class="tag"></span> <span id="detail-time" class="fine"></span></p>
+      <p id="detail-notes"></p>
+      <button type="button" id="detail-map" class="btn btn-outline">View on map</button>
+
+      <h3>Comments</h3>
+      <ul id="comment-list" class="comments"></ul>
+
+      <label for="comment-name">Your name (optional)</label>
+      <input type="text" id="comment-name" maxlength="40" autocomplete="nickname">
+      <label for="comment-body">Add a comment</label>
+      <textarea id="comment-body" rows="3" maxlength="300"></textarea>
+      <p id="comment-error" class="notice error" role="alert" hidden></p>
+      <button type="button" id="comment-submit" class="btn btn-primary">Post comment</button>
+    </section>
+
     <section class="view" id="view-stats" hidden>
       <h2>Campus wildlife report</h2>
       <p id="stats-story" class="story" aria-live="polite">Counting sightings...</p>
@@ -122,7 +161,7 @@
         <li>Take or upload a photo of an animal.</li>
         <li>The app suggests what it is. You can change it.</li>
         <li>Pin where you saw it and submit.</li>
-        <li>Explore the map and see the campus wildlife report.</li>
+        <li>Explore the map, chat with the community, and see the campus wildlife report.</li>
       </ol>
       <h3>Good to know</h3>
       <p>No account is needed. Photos of people aren't accepted, and sightings can only be logged on campus. Please keep a safe distance from animals.</p>
@@ -136,10 +175,14 @@
     <button type="button" class="tab" data-view="explore">
       <span class="ico" aria-hidden="true">🧭</span><span>Explore</span>
     </button>
+    <button type="button" class="tab" data-view="community">
+      <span class="ico" aria-hidden="true">👥</span><span>Community</span>
+      <span class="badge" id="community-badge" hidden></span>
+    </button>
+    <button type="button" id="tab-add" class="tab-add" aria-label="Report a sighting">+</button>
     <button type="button" class="tab" data-view="stats">
       <span class="ico" aria-hidden="true">📊</span><span>Stats</span>
     </button>
-    <button type="button" id="tab-add" class="tab-add" aria-label="Report a sighting">+</button>
     <button type="button" class="tab" data-view="about">
       <span class="ico" aria-hidden="true">ℹ️</span><span>About</span>
     </button>
@@ -153,5 +196,6 @@
   <script src="/report.js"></script>
   <script src="/explore.js"></script>
   <script src="/stats.js"></script>
+  <script src="/community.js"></script>
 </body>
 </html>
